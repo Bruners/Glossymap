@@ -1709,7 +1709,7 @@ function ns:ApplyCompartmentSetting()
 end
 
 --- Apply size, border, mask, compass, zone text, mail icon, clutter settings, and button positions.
-function ns:ApplyMinimap()
+function ns:ApplyMinimap(skipButtonScan)
 	if not self.db or not Minimap or not MinimapCluster then
 		return
 	end
@@ -1723,9 +1723,11 @@ function ns:ApplyMinimap()
 	ApplyDielPosition()
 	ApplyZoomVisibility()
 	ApplyCalendarVisibility()
-	if self.ApplyMinimapButtons then
+	if not skipButtonScan and self.ApplyMinimapButtons then
 		self:ApplyMinimapButtons(true)
 	end
 	ApplyCompartmentPosition()
-	self:RefreshMinimapButtons()
+	if not skipButtonScan then
+		self:RefreshMinimapButtons()
+	end
 end

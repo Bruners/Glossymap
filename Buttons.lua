@@ -602,6 +602,15 @@ local function GetOrCreateCompartmentEntry(state, label)
 	return entry, metaChanged
 end
 
+local function CompareCompartmentEntries(a, b)
+	local ta = string.lower(type(a.text) == "string" and a.text or "")
+	local tb = string.lower(type(b.text) == "string" and b.text or "")
+	if ta ~= tb then
+		return ta < tb
+	end
+	return tostring(a) < tostring(b)
+end
+
 local function SyncCompartmentEntries(skipVisibilityApply)
 	if not (AddonCompartmentFrame and type(AddonCompartmentFrame.registeredAddons) == "table") then
 		return
@@ -668,6 +677,10 @@ local function SyncCompartmentEntries(skipVisibilityApply)
 		end
 	end
 
+	if #desiredEntries > 1 then
+		table.sort(desiredEntries, CompareCompartmentEntries)
+	end
+
 	local changed = entryMetaChanged or (#currentEntries ~= #desiredEntries)
 	if not changed then
 		for i = 1, #currentEntries do
@@ -712,6 +725,13 @@ local function SyncCompartmentEntries(skipVisibilityApply)
 	end
 end
 
+local function RunScheduledCompartmentSync()
+	compartmentSyncScheduled = false
+	if ns.db then
+		SyncCompartmentEntries()
+	end
+end
+
 local function ScheduleCompartmentSync()
 	if compartmentSyncScheduled then
 		return
@@ -721,12 +741,7 @@ local function ScheduleCompartmentSync()
 		return
 	end
 	compartmentSyncScheduled = true
-	C_Timer.After(0, function()
-		compartmentSyncScheduled = false
-		if ns.db then
-			SyncCompartmentEntries()
-		end
-	end)
+	C_Timer.After(0, RunScheduledCompartmentSync)
 end
 
 local function InstallVisibilityHooks(state)
@@ -1084,6 +1099,13 @@ function ns:ApplyMinimapButtons(skipVisibilityApply)
 	SyncCompartmentEntries(skipVisibilityApply)
 end
 
+local function RunScheduledMinimapButtonScan()
+	scanScheduled = false
+	if ns.db and ns.db.minimapButtons ~= "SHOW" then
+		ns:ApplyMinimapButtons()
+	end
+end
+
 --- Schedule a single deferred scan on the next frame for load-on-demand addons when buttons are hidden or moved.
 function ns:ScheduleMinimapButtonScan()
 	if scanScheduled or not (self.db and self.db.minimapButtons ~= "SHOW") then
@@ -1094,10 +1116,5 @@ function ns:ScheduleMinimapButtonScan()
 		return
 	end
 	scanScheduled = true
-	C_Timer.After(0, function()
-		scanScheduled = false
-		if ns.db and ns.db.minimapButtons ~= "SHOW" then
-			ns:ApplyMinimapButtons()
-		end
-	end)
+	C_Timer.After(0, RunScheduledMinimapButtonScan)
 end

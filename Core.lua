@@ -335,12 +335,12 @@ local function InitializeDatabase()
 end
 
 --- Apply all configured minimap border, compass, zone text, and clutter rules.
-function ns:ApplyAll()
+function ns:ApplyAll(skipButtonScan)
 	if not self.db then
 		return
 	end
 	if self.ApplyMinimap then
-		self:ApplyMinimap()
+		self:ApplyMinimap(skipButtonScan)
 	end
 end
 
@@ -547,7 +547,8 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
 			if ns.InitOptions then
 				ns:InitOptions()
 			end
-			ns:ApplyAll()
+			-- Defer third-party button scanning until PLAYER_ENTERING_WORLD so later addons have loaded.
+			ns:ApplyAll(true)
 		elseif initialized then
 			if arg1 == "Blizzard_TimeManager" then
 				if ns.ApplyClockSetting then
@@ -582,6 +583,8 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
 					end
 				end)
 			end
+		elseif initialized and ns.db and ns.db.showCompass and ns.ApplyCompassSetting then
+			ns:ApplyCompassSetting()
 		end
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if ns.pendingCombatRefresh then

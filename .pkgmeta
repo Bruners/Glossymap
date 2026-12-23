@@ -11,4 +11,4 @@ ignore:
   - .luacheckrc
   - README.md
   - CHANGELOG.md
-  - Media/Logo.png
+  - Media/*.png
