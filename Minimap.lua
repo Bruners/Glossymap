@@ -24,7 +24,7 @@ local CARDINALS = {
 local FACING_EPSILON = 0.005
 local DIAG_UNIT = 0.7071
 
-local MAIL_CORNERS = {
+local CORNER_ANCHORS = {
 	TOPRIGHT = { quadrant = "TR", sx = 1, sy = 1 },
 	TOPLEFT = { quadrant = "TL", sx = -1, sy = 1 },
 	BOTTOMRIGHT = { quadrant = "BR", sx = 1, sy = -1 },
@@ -39,6 +39,10 @@ local lastFacing
 local lastAppliedSize
 local compassRx
 local compassRy
+local cachedClockHour
+local cachedClockMinute
+local cachedClockFormat
+local cachedClockText
 local originalZoneState
 local originalClockState
 local originalDielState
@@ -71,6 +75,43 @@ local function IsRotateMinimapEnabled()
 		return GetCVarBool("rotateMinimap") == true
 	end
 	return false
+end
+
+local function SavePoints(region)
+	local points = {}
+	if not region then
+		return points
+	end
+	for i = 1, region:GetNumPoints() do
+		local point, relativeTo, relativePoint, ox, oy = region:GetPoint(i)
+		points[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
+	end
+	return points
+end
+
+local function RestorePoints(region, points)
+	if not (region and points) then
+		return
+	end
+	region:ClearAllPoints()
+	for i = 1, #points do
+		local pt = points[i]
+		region:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
+	end
+end
+
+local function AnchorToMinimapCorner(frame, pos, fallbackPos)
+	local anchorPos = CORNER_ANCHORS[pos] and pos or fallbackPos
+	local corner = CORNER_ANCHORS[anchorPos]
+	local shapeDef = ns.SHAPES[ns.db.shape] or ns.SHAPES[ns.DEFAULTS.shape]
+	frame:ClearAllPoints()
+	if shapeDef.quadrants[corner.quadrant] == "ROUND" then
+		local r = (Minimap:GetWidth() or ns.DEFAULTS.minimapSize) * 0.5
+		local diag = r * DIAG_UNIT
+		frame:SetPoint("CENTER", Minimap, "CENTER", corner.sx * diag, corner.sy * diag)
+	else
+		frame:SetPoint(anchorPos, Minimap, anchorPos, -corner.sx * 6, -corner.sy * 6)
+	end
 end
 
 local function SetTextureHidden(tex, hidden)
@@ -119,9 +160,12 @@ local function UpdateRotatedCompass()
 	end
 	local facing = GetPlayerFacing and GetPlayerFacing() or nil
 	if not facing then
-		-- GetPlayerFacing returns nil inside instances; fall back to fixed cardinals.
+		-- GetPlayerFacing returns nil inside instances; fall back to fixed cardinals and stop polling.
 		if compassMode ~= "FIXED" then
 			ApplyCompassFixed()
+		end
+		if IsInInstance and select(1, IsInInstance()) then
+			borderFrame:SetScript("OnUpdate", nil)
 		end
 		return
 	end
@@ -136,6 +180,7 @@ local function UpdateRotatedCompass()
 	local quadrants = shapeDef.quadrants
 	local rx = compassRx or 100
 	local ry = compassRy or 100
+	local needsClear = (compassMode ~= "ROTATED")
 
 	for i = 1, #CARDINALS do
 		local c = CARDINALS[i]
@@ -165,7 +210,9 @@ local function UpdateRotatedCompass()
 		end
 
 		local fs = compassTexts[c.key]
-		fs:ClearAllPoints()
+		if needsClear then
+			fs:ClearAllPoints()
+		end
 		fs:SetPoint("CENTER", borderFrame, "CENTER", px, py)
 	end
 
@@ -196,6 +243,12 @@ local function ApplyCompass()
 	end
 
 	if IsRotateMinimapEnabled() then
+		local facing = GetPlayerFacing and GetPlayerFacing() or nil
+		if not facing and IsInInstance and select(1, IsInInstance()) then
+			borderFrame:SetScript("OnUpdate", nil)
+			ApplyCompassFixed()
+			return
+		end
 		lastFacing = nil
 		compassMode = nil
 		UpdateRotatedCompass()
@@ -349,12 +402,8 @@ local function CaptureOriginalMailState()
 	end
 	local state = {
 		frameLevel = indicator:GetFrameLevel(),
-		points = {},
+		points = SavePoints(indicator),
 	}
-	for i = 1, indicator:GetNumPoints() do
-		local point, relativeTo, relativePoint, ox, oy = indicator:GetPoint(i)
-		state.points[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-	end
 	originalMailState = state
 end
 
@@ -380,11 +429,7 @@ local function ApplyMailPosition()
 			if originalMailState.frameLevel then
 				indicator:SetFrameLevel(originalMailState.frameLevel)
 			end
-			indicator:ClearAllPoints()
-			for i = 1, #originalMailState.points do
-				local pt = originalMailState.points[i]
-				indicator:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-			end
+			RestorePoints(indicator, originalMailState.points)
 		end
 		if _G.MiniMapIndicatorFrame_UpdatePosition then
 			_G.MiniMapIndicatorFrame_UpdatePosition()
@@ -393,16 +438,7 @@ local function ApplyMailPosition()
 		return
 	end
 
-	local corner = MAIL_CORNERS[pos] or MAIL_CORNERS.TOPRIGHT
-	local shapeDef = ns.SHAPES[ns.db.shape] or ns.SHAPES[ns.DEFAULTS.shape]
-	indicator:ClearAllPoints()
-	if shapeDef.quadrants[corner.quadrant] == "ROUND" then
-		local r = (Minimap:GetWidth() or ns.DEFAULTS.minimapSize) * 0.5
-		local diag = r * DIAG_UNIT
-		indicator:SetPoint("CENTER", Minimap, "CENTER", corner.sx * diag, corner.sy * diag)
-	else
-		indicator:SetPoint(pos, Minimap, pos, -corner.sx * 6, -corner.sy * 6)
-	end
+	AnchorToMinimapCorner(indicator, pos, "TOPRIGHT")
 
 	local baseLevel = (borderFrame and borderFrame:GetFrameLevel()) or Minimap:GetFrameLevel()
 	indicator:SetFrameLevel(baseLevel + 2)
@@ -457,10 +493,7 @@ local function CaptureOriginalZoneState()
 		state.textHeight = MinimapZoneText:GetHeight()
 		state.shadowX, state.shadowY = MinimapZoneText:GetShadowOffset()
 		state.shadowR, state.shadowG, state.shadowB, state.shadowA = MinimapZoneText:GetShadowColor()
-		for i = 1, MinimapZoneText:GetNumPoints() do
-			local point, relativeTo, relativePoint, ox, oy = MinimapZoneText:GetPoint(i)
-			state.textPoints[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-		end
+		state.textPoints = SavePoints(MinimapZoneText)
 	end
 	originalZoneState = state
 end
@@ -504,11 +537,7 @@ local function RestoreZoneTextPoints()
 	if not MinimapZoneText or not originalZoneState then
 		return
 	end
-	MinimapZoneText:ClearAllPoints()
-	for i = 1, #originalZoneState.textPoints do
-		local pt = originalZoneState.textPoints[i]
-		MinimapZoneText:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-	end
+	RestorePoints(MinimapZoneText, originalZoneState.textPoints)
 	if originalZoneState.textWidth and originalZoneState.textWidth > 0 then
 		MinimapZoneText:SetWidth(originalZoneState.textWidth)
 	end
@@ -545,7 +574,7 @@ local function ApplyZoneTextPosition()
 	if pos == "BOTTOMLEFT" then
 		zoneBtn:ClearAllPoints()
 		zoneBtn:SetPoint("TOPLEFT", Minimap, "BOTTOMLEFT", 2, -6)
-		zoneBtn:SetSize(math.max(120, (Minimap:GetWidth() or 198) - 4), 18)
+		zoneBtn:SetSize(math_max(120, (Minimap:GetWidth() or 198) - 4), 18)
 		if MinimapZoneText then
 			MinimapZoneText:ClearAllPoints()
 			if clockPos == "BOTTOMRIGHT" or clockPos == "DEFAULT" then
@@ -560,7 +589,7 @@ local function ApplyZoneTextPosition()
 	elseif pos == "TOP" then
 		zoneBtn:ClearAllPoints()
 		zoneBtn:SetPoint("BOTTOM", Minimap, "TOP", 0, 8)
-		zoneBtn:SetSize(math.max(120, Minimap:GetWidth() or 198), 18)
+		zoneBtn:SetSize(math_max(120, Minimap:GetWidth() or 198), 18)
 		if MinimapZoneText then
 			MinimapZoneText:ClearAllPoints()
 			if clockPos == "DEFAULT" then
@@ -593,44 +622,66 @@ local function IsUseLocalTime()
 	return false
 end
 
-local function FormatClockTime()
-	local hour, minute
+local function GetCurrentClockHourMinute()
 	if IsUseLocalTime() and date then
-		local t = date("*t")
-		hour, minute = t and t.hour, t and t.min
+		-- Format directly to a string to avoid allocating a date("*t") table every second.
+		local hm = date("%H%M")
+		if hm then
+			return tonumber(string.sub(hm, 1, 2)), tonumber(string.sub(hm, 3, 4))
+		end
 	elseif GetGameTime then
-		hour, minute = GetGameTime()
+		return GetGameTime()
 	end
+	return nil, nil
+end
+
+local function FormatClockTime()
+	local hour, minute = GetCurrentClockHourMinute()
 	if not hour or not minute then
 		return nil
 	end
-	if ns.db and ns.db.clockFormat == "12H" then
+	local fmt = (ns.db and ns.db.clockFormat == "12H") and "12H" or "24H"
+	if cachedClockHour == hour and cachedClockMinute == minute and cachedClockFormat == fmt and cachedClockText then
+		return cachedClockText
+	end
+	local text
+	if fmt == "12H" then
 		local suffix = (hour >= 12) and (_G.TIMEMANAGER_PM or "PM") or (_G.TIMEMANAGER_AM or "AM")
 		local h12 = hour % 12
 		if h12 == 0 then
 			h12 = 12
 		end
-		return string.format("%d:%02d %s", h12, minute, suffix)
+		text = string.format("%d:%02d %s", h12, minute, suffix)
+	else
+		text = string.format("%02d:%02d", hour, minute)
 	end
-	return string.format("%02d:%02d", hour, minute)
+	cachedClockHour = hour
+	cachedClockMinute = minute
+	cachedClockFormat = fmt
+	cachedClockText = text
+	return text
 end
 
-local function ApplyClockFormat()
-	if not (TimeManagerClockTicker and ns.db) then
+local function ApplyClockText()
+	if not (TimeManagerClockTicker and ns.db) or ns.db.clockPosition == "HIDDEN" then
 		return
 	end
 	local formatted = FormatClockTime()
 	if formatted then
 		TimeManagerClockTicker:SetText(formatted)
 	end
-	if TimeManagerClockButton and not InCombatLockdown() then
-		local baseWidth = (originalClockState and originalClockState.width) or 40
-		local baseHeight = (originalClockState and originalClockState.height) or 16
-		if ns.db.clockFormat == "12H" then
-			TimeManagerClockButton:SetSize(math_max(baseWidth, 62), baseHeight)
-		else
-			TimeManagerClockButton:SetSize(baseWidth, baseHeight)
-		end
+end
+
+local function ApplyClockSize()
+	if not (TimeManagerClockButton and ns.db) or InCombatLockdown() then
+		return
+	end
+	local baseWidth = (originalClockState and originalClockState.width) or 40
+	local baseHeight = (originalClockState and originalClockState.height) or 16
+	if ns.db.clockFormat == "12H" then
+		TimeManagerClockButton:SetSize(math_max(baseWidth, 62), baseHeight)
+	else
+		TimeManagerClockButton:SetSize(baseWidth, baseHeight)
 	end
 end
 
@@ -642,18 +693,10 @@ local function CaptureOriginalClockState()
 		frameLevel = TimeManagerClockButton:GetFrameLevel(),
 		width = TimeManagerClockButton:GetWidth(),
 		height = TimeManagerClockButton:GetHeight(),
-		points = {},
-		tickerPoints = {},
+		points = SavePoints(TimeManagerClockButton),
+		tickerPoints = SavePoints(TimeManagerClockTicker),
 	}
-	for i = 1, TimeManagerClockButton:GetNumPoints() do
-		local point, relativeTo, relativePoint, ox, oy = TimeManagerClockButton:GetPoint(i)
-		state.points[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-	end
 	if TimeManagerClockTicker then
-		for i = 1, TimeManagerClockTicker:GetNumPoints() do
-			local point, relativeTo, relativePoint, ox, oy = TimeManagerClockTicker:GetPoint(i)
-			state.tickerPoints[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-		end
 		if TimeManagerClockTicker.GetShadowOffset then
 			state.shadowX, state.shadowY = TimeManagerClockTicker:GetShadowOffset()
 		end
@@ -682,7 +725,7 @@ local function InstallClockHooks()
 		hooksecurefunc(TimeManagerClockButton, "Show", HandleClockShow)
 	end
 	if _G.TimeManagerClockButton_Update then
-		hooksecurefunc("TimeManagerClockButton_Update", ApplyClockFormat)
+		hooksecurefunc("TimeManagerClockButton_Update", ApplyClockText)
 	end
 end
 
@@ -709,23 +752,16 @@ local function ApplyClockPosition()
 	end
 
 	TimeManagerClockButton:Show()
-	ApplyClockFormat()
+	ApplyClockSize()
+	ApplyClockText()
 	if pos == "DEFAULT" then
 		if originalClockState then
 			if originalClockState.frameLevel then
 				TimeManagerClockButton:SetFrameLevel(originalClockState.frameLevel)
 			end
-			TimeManagerClockButton:ClearAllPoints()
-			for i = 1, #originalClockState.points do
-				local pt = originalClockState.points[i]
-				TimeManagerClockButton:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-			end
+			RestorePoints(TimeManagerClockButton, originalClockState.points)
 			if TimeManagerClockTicker then
-				TimeManagerClockTicker:ClearAllPoints()
-				for i = 1, #originalClockState.tickerPoints do
-					local pt = originalClockState.tickerPoints[i]
-					TimeManagerClockTicker:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-				end
+				RestorePoints(TimeManagerClockTicker, originalClockState.tickerPoints)
 				if originalClockState.shadowX and TimeManagerClockTicker.SetShadowOffset then
 					TimeManagerClockTicker:SetShadowOffset(originalClockState.shadowX, originalClockState.shadowY)
 				end
@@ -749,7 +785,7 @@ local function ApplyClockPosition()
 	end
 
 	local baseLevel = (borderFrame and borderFrame:GetFrameLevel()) or Minimap:GetFrameLevel()
-	TimeManagerClockButton:SetFrameLevel(math.max(11, baseLevel + 2))
+	TimeManagerClockButton:SetFrameLevel(math_max(11, baseLevel + 2))
 	TimeManagerClockButton:ClearAllPoints()
 
 	if pos == "BOTTOMRIGHT" then
@@ -810,12 +846,8 @@ local function CaptureOriginalDielState()
 		frameLevel = diel:GetFrameLevel(),
 		scale = diel.GetScale and diel:GetScale() or 1,
 		borderTexture = FindDielBorderTexture(diel),
-		points = {},
+		points = SavePoints(diel),
 	}
-	for i = 1, diel:GetNumPoints() do
-		local point, relativeTo, relativePoint, ox, oy = diel:GetPoint(i)
-		state.points[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-	end
 	if diel.Background then
 		state.bgWidth = diel.Background:GetWidth()
 		state.bgHeight = diel.Background:GetHeight()
@@ -905,11 +937,7 @@ local function ApplyDielPosition()
 	if pos == "DEFAULT" then
 		if originalDielState then
 			diel:SetScale(originalDielState.scale or 1)
-			diel:ClearAllPoints()
-			for i = 1, #originalDielState.points do
-				local pt = originalDielState.points[i]
-				diel:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-			end
+			RestorePoints(diel, originalDielState.points)
 			local defaultLevel = originalDielState.frameLevel or 5
 			diel:SetFrameLevel(ns.db.cleanDiel and math_max(defaultLevel, baseLevel + 2) or defaultLevel)
 		end
@@ -918,19 +946,11 @@ local function ApplyDielPosition()
 
 	diel:SetScale(1)
 	diel:SetFrameLevel(math_max(10, baseLevel + 2))
-	diel:ClearAllPoints()
 	if pos == "OUTSIDE_TOPRIGHT" then
+		diel:ClearAllPoints()
 		diel:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", -2, 5)
 	else
-		local corner = MAIL_CORNERS[pos] or MAIL_CORNERS.TOPRIGHT
-		local shapeDef = ns.SHAPES[ns.db.shape] or ns.SHAPES[ns.DEFAULTS.shape]
-		if shapeDef.quadrants[corner.quadrant] == "ROUND" then
-			local r = (Minimap:GetWidth() or ns.DEFAULTS.minimapSize) * 0.5
-			local diag = r * DIAG_UNIT
-			diel:SetPoint("CENTER", Minimap, "CENTER", corner.sx * diag, corner.sy * diag)
-		else
-			diel:SetPoint(pos, Minimap, pos, -corner.sx * 6, -corner.sy * 6)
-		end
+		AnchorToMinimapCorner(diel, pos, "TOPRIGHT")
 	end
 end
 
@@ -946,12 +966,8 @@ local function CaptureOriginalTrackingState()
 		frameLevel = tracking:GetFrameLevel(),
 		width = tracking:GetWidth(),
 		height = tracking:GetHeight(),
-		points = {},
+		points = SavePoints(tracking),
 	}
-	for i = 1, tracking:GetNumPoints() do
-		local point, relativeTo, relativePoint, ox, oy = tracking:GetPoint(i)
-		state.points[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-	end
 	if tracking.Button then
 		state.btnWidth = tracking.Button:GetWidth()
 		state.btnHeight = tracking.Button:GetHeight()
@@ -984,6 +1000,58 @@ local function ResolveTrackingAtlasInfo()
 	end
 end
 
+local function UpdateTrackingButtonState(btn)
+	if not btn then
+		return
+	end
+	if btn.AddTexture then
+		btn.AddTexture:SetAlpha(0)
+		btn.AddTexture:Hide()
+	end
+	if not btn.StateTexture then
+		return
+	end
+	ResolveTrackingAtlasInfo()
+	local isDown = (btn.IsDownOver and btn:IsDownOver()) or (btn.IsDown and btn:IsDown())
+	local isOver = (btn.IsOver and btn:IsOver()) or (btn.IsMenuOpen and btn:IsMenuOpen())
+	if hasCleanTrackingAtlas then
+		local atlas = "ui-hud-minimap-tracking-up"
+		if isDown then
+			atlas = "ui-hud-minimap-tracking-down"
+		elseif isOver then
+			atlas = "ui-hud-minimap-tracking-mouseover"
+		end
+		btn.StateTexture:SetTexCoord(0, 1, 0, 1)
+		btn.StateTexture:SetAtlas(atlas, false)
+		btn.StateTexture:ClearAllPoints()
+		btn.StateTexture:SetPoint("CENTER", 0, 0)
+		btn.StateTexture:SetSize(15, 16)
+		btn.StateTexture:SetVertexColor(1, 1, 1, 1)
+		btn.StateTexture:SetAlpha(1)
+		btn.StateTexture:Show()
+	elseif croppedTrackingFile then
+		btn.StateTexture:SetTexture(croppedTrackingFile)
+		btn.StateTexture:SetTexCoord(
+			croppedTrackingU1,
+			croppedTrackingU2,
+			croppedTrackingV1,
+			croppedTrackingV2
+		)
+		btn.StateTexture:ClearAllPoints()
+		btn.StateTexture:SetPoint("CENTER", 0, 0)
+		btn.StateTexture:SetSize(16, 16)
+		if isDown then
+			btn.StateTexture:SetVertexColor(0.8, 0.8, 0.8, 1)
+		elseif isOver then
+			btn.StateTexture:SetVertexColor(1, 1, 1, 1)
+		else
+			btn.StateTexture:SetVertexColor(0.9, 0.9, 0.9, 0.92)
+		end
+		btn.StateTexture:SetAlpha(1)
+		btn.StateTexture:Show()
+	end
+end
+
 local function ApplyTrackingStyle()
 	local tracking = MinimapCluster and MinimapCluster.Tracking
 	local btn = tracking and tracking.Button
@@ -994,10 +1062,6 @@ local function ApplyTrackingStyle()
 
 	if ns.db.cleanTrackingButton then
 		SetTextureHidden(tracking.Background, true)
-		if btn.AddTexture then
-			btn.AddTexture:SetAlpha(0)
-			btn.AddTexture:Hide()
-		end
 		if not btn._glossymapBg then
 			local bg = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
 			bg:SetColorTexture(0.05, 0.05, 0.07, 0.45)
@@ -1007,48 +1071,7 @@ local function ApplyTrackingStyle()
 		end
 		btn._glossymapBg:Show()
 		btn:SetSize(20, 20)
-
-		if btn.StateTexture then
-			ResolveTrackingAtlasInfo()
-			local isDown = (btn.IsDownOver and btn:IsDownOver()) or (btn.IsDown and btn:IsDown())
-			local isOver = (btn.IsOver and btn:IsOver()) or (btn.IsMenuOpen and btn:IsMenuOpen())
-			if hasCleanTrackingAtlas then
-				local atlas = "ui-hud-minimap-tracking-up"
-				if isDown then
-					atlas = "ui-hud-minimap-tracking-down"
-				elseif isOver then
-					atlas = "ui-hud-minimap-tracking-mouseover"
-				end
-				btn.StateTexture:SetTexCoord(0, 1, 0, 1)
-				btn.StateTexture:SetAtlas(atlas, false)
-				btn.StateTexture:ClearAllPoints()
-				btn.StateTexture:SetPoint("CENTER", 0, 0)
-				btn.StateTexture:SetSize(15, 16)
-				btn.StateTexture:SetVertexColor(1, 1, 1, 1)
-				btn.StateTexture:SetAlpha(1)
-				btn.StateTexture:Show()
-			elseif croppedTrackingFile then
-				btn.StateTexture:SetTexture(croppedTrackingFile)
-				btn.StateTexture:SetTexCoord(
-					croppedTrackingU1,
-					croppedTrackingU2,
-					croppedTrackingV1,
-					croppedTrackingV2
-				)
-				btn.StateTexture:ClearAllPoints()
-				btn.StateTexture:SetPoint("CENTER", 0, 0)
-				btn.StateTexture:SetSize(16, 16)
-				if isDown then
-					btn.StateTexture:SetVertexColor(0.8, 0.8, 0.8, 1)
-				elseif isOver then
-					btn.StateTexture:SetVertexColor(1, 1, 1, 1)
-				else
-					btn.StateTexture:SetVertexColor(0.9, 0.9, 0.9, 0.92)
-				end
-				btn.StateTexture:SetAlpha(1)
-				btn.StateTexture:Show()
-			end
-		end
+		UpdateTrackingButtonState(btn)
 	else
 		if tracking.Background then
 			tracking.Background:SetAlpha(1)
@@ -1103,31 +1126,19 @@ local function ApplyTrackingPosition()
 			if originalTrackingState.frameLevel then
 				tracking:SetFrameLevel(originalTrackingState.frameLevel)
 			end
-			tracking:ClearAllPoints()
-			for i = 1, #originalTrackingState.points do
-				local pt = originalTrackingState.points[i]
-				tracking:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-			end
+			RestorePoints(tracking, originalTrackingState.points)
 		end
 		return
 	end
 
 	local baseLevel = (borderFrame and borderFrame:GetFrameLevel()) or Minimap:GetFrameLevel()
-	tracking:SetFrameLevel(math.max(10, baseLevel + 2))
-	tracking:ClearAllPoints()
+	tracking:SetFrameLevel(math_max(10, baseLevel + 2))
 
 	if pos == "OUTSIDE_TOPLEFT" then
+		tracking:ClearAllPoints()
 		tracking:SetPoint("BOTTOMLEFT", Minimap, "TOPLEFT", 2, 5)
 	else
-		local corner = MAIL_CORNERS[pos] or MAIL_CORNERS.TOPLEFT
-		local shapeDef = ns.SHAPES[ns.db.shape] or ns.SHAPES[ns.DEFAULTS.shape]
-		if shapeDef.quadrants[corner.quadrant] == "ROUND" then
-			local r = (Minimap:GetWidth() or ns.DEFAULTS.minimapSize) * 0.5
-			local diag = r * DIAG_UNIT
-			tracking:SetPoint("CENTER", Minimap, "CENTER", corner.sx * diag, corner.sy * diag)
-		else
-			tracking:SetPoint(pos, Minimap, pos, -corner.sx * 6, -corner.sy * 6)
-		end
+		AnchorToMinimapCorner(tracking, pos, "TOPLEFT")
 	end
 end
 
@@ -1254,12 +1265,8 @@ local function CaptureOriginalCompartmentState()
 	end
 	local state = {
 		frameLevel = AddonCompartmentFrame:GetFrameLevel(),
-		points = {},
+		points = SavePoints(AddonCompartmentFrame),
 	}
-	for i = 1, AddonCompartmentFrame:GetNumPoints() do
-		local point, relativeTo, relativePoint, ox, oy = AddonCompartmentFrame:GetPoint(i)
-		state.points[i] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, ox = ox, oy = oy }
-	end
 	originalCompartmentState = state
 end
 
@@ -1293,14 +1300,13 @@ local function ApplyCompartmentPosition()
 			if originalCompartmentState.frameLevel then
 				AddonCompartmentFrame:SetFrameLevel(originalCompartmentState.frameLevel)
 			end
-			AddonCompartmentFrame:ClearAllPoints()
 			if #originalCompartmentState.points > 0 then
-				for i = 1, #originalCompartmentState.points do
-					local pt = originalCompartmentState.points[i]
-					AddonCompartmentFrame:SetPoint(pt.point, pt.relativeTo, pt.relativePoint, pt.ox, pt.oy)
-				end
+				RestorePoints(AddonCompartmentFrame, originalCompartmentState.points)
 			elseif GameTimeFrame then
+				AddonCompartmentFrame:ClearAllPoints()
 				AddonCompartmentFrame:SetPoint("TOP", GameTimeFrame, "BOTTOM", 0, 1)
+			else
+				AddonCompartmentFrame:ClearAllPoints()
 			end
 		end
 		return
@@ -1308,26 +1314,21 @@ local function ApplyCompartmentPosition()
 
 	local baseLevel = (borderFrame and borderFrame:GetFrameLevel()) or Minimap:GetFrameLevel()
 	AddonCompartmentFrame:SetFrameLevel(math_max(10, baseLevel + 2))
-	AddonCompartmentFrame:ClearAllPoints()
 
 	if pos == "OUTSIDE_TOPRIGHT" then
+		AddonCompartmentFrame:ClearAllPoints()
 		AddonCompartmentFrame:SetPoint("TOPLEFT", Minimap, "TOPRIGHT", 4, 0)
 	elseif pos == "OUTSIDE_TOPLEFT" then
+		AddonCompartmentFrame:ClearAllPoints()
 		AddonCompartmentFrame:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -4, 0)
 	elseif pos == "OUTSIDE_BOTTOMRIGHT" then
+		AddonCompartmentFrame:ClearAllPoints()
 		AddonCompartmentFrame:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMRIGHT", 4, 0)
 	elseif pos == "OUTSIDE_BOTTOMLEFT" then
+		AddonCompartmentFrame:ClearAllPoints()
 		AddonCompartmentFrame:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMLEFT", -4, 0)
 	else
-		local corner = MAIL_CORNERS[pos] or MAIL_CORNERS.TOPRIGHT
-		local shapeDef = ns.SHAPES[ns.db.shape] or ns.SHAPES[ns.DEFAULTS.shape]
-		if shapeDef.quadrants[corner.quadrant] == "ROUND" then
-			local r = (Minimap:GetWidth() or ns.DEFAULTS.minimapSize) * 0.5
-			local diag = r * DIAG_UNIT
-			AddonCompartmentFrame:SetPoint("CENTER", Minimap, "CENTER", corner.sx * diag, corner.sy * diag)
-		else
-			AddonCompartmentFrame:SetPoint(pos, Minimap, pos, -corner.sx * 6, -corner.sy * 6)
-		end
+		AnchorToMinimapCorner(AddonCompartmentFrame, pos, "TOPRIGHT")
 	end
 end
 
@@ -1467,7 +1468,7 @@ local function InstallHooks()
 		if tracking.Button and tracking.Button.OnButtonStateChanged then
 			hooksecurefunc(tracking.Button, "OnButtonStateChanged", function()
 				if ns.db and ns.db.cleanTrackingButton and not InCombatLockdown() then
-					ApplyTrackingStyle()
+					UpdateTrackingButtonState(tracking.Button)
 				end
 			end)
 		end
@@ -1678,7 +1679,7 @@ function ns:ApplyMinimapButtonsSetting()
 	end
 	InstallHooks()
 	if self.ApplyMinimapButtons then
-		self:ApplyMinimapButtons()
+		self:ApplyMinimapButtons(true)
 	end
 	ApplyCompartmentPosition()
 	self:RefreshMinimapButtons()
@@ -1709,7 +1710,7 @@ function ns:ApplyMinimap()
 	ApplyZoomVisibility()
 	ApplyCalendarVisibility()
 	if self.ApplyMinimapButtons then
-		self:ApplyMinimapButtons()
+		self:ApplyMinimapButtons(true)
 	end
 	ApplyCompartmentPosition()
 	self:RefreshMinimapButtons()

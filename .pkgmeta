@@ -8,6 +8,7 @@ manual-changelog:
 ignore:
   - .git*
   - .github
+  - .luacheckrc
   - README.md
   - CHANGELOG.md
   - Media/Logo.png

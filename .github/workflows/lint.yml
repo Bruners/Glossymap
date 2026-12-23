@@ -1,0 +1,106 @@
+name: Lint
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua-check
+
+      - name: Run luacheck
+        run: luacheck .
+
+      - name: Validate TOC, media references, casing, and line endings
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          root = os.getcwd()
+          errors = []
+
+          def exists_exact(rel_path):
+              parts = [p for p in re.split(r"[\\/]+", rel_path) if p]
+              cur = root
+              for part in parts:
+                  if not os.path.isdir(cur):
+                      return False
+                  if part not in os.listdir(cur):
+                      return False
+                  cur = os.path.join(cur, part)
+              return os.path.exists(cur)
+
+          # 1. Verify Glossymap.toc file entries and IconTexture with exact casing.
+          toc_path = os.path.join(root, "Glossymap.toc")
+          with open(toc_path, "r", encoding="utf-8") as f:
+              for lineno, raw in enumerate(f, 1):
+                  line = raw.strip()
+                  if not line:
+                      continue
+                  if line.startswith("##"):
+                      m = re.match(r"^##\s*IconTexture:\s*(.+)$", line)
+                      if m:
+                          asset = m.group(1).strip()
+                          prefix = "Interface\\AddOns\\Glossymap\\"
+                          if asset.startswith(prefix):
+                              rel = asset[len(prefix):]
+                              if not exists_exact(rel):
+                                  errors.append(f"Glossymap.toc:{lineno}: IconTexture missing or wrong case: {rel}")
+                          else:
+                              errors.append(f"Glossymap.toc:{lineno}: unexpected IconTexture prefix: {asset}")
+                      continue
+                  if line.startswith("#"):
+                      continue
+                  if not exists_exact(line):
+                      errors.append(f"Glossymap.toc:{lineno}: referenced file missing or wrong case: {line}")
+
+          # 2. Verify Media textures referenced in Core.lua and Minimap.lua.
+          for lua_name in ("Core.lua", "Minimap.lua"):
+              lua_path = os.path.join(root, lua_name)
+              with open(lua_path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              for m in re.finditer(r'MEDIA_PATH\s*\.\.\s*"([^"]+)"', text):
+                  rel = os.path.join("Media", m.group(1))
+                  if not exists_exact(rel):
+                      errors.append(f"{lua_name}: media asset missing or wrong case: {rel}")
+              for m in re.finditer(r'Interface\\\\AddOns\\\\Glossymap\\\\Media\\\\([^"]+)', text):
+                  if m.group(1):
+                      rel = os.path.join("Media", m.group(1))
+                      if not exists_exact(rel):
+                          errors.append(f"{lua_name}: media asset missing or wrong case: {rel}")
+
+          # 3. Verify LF line endings and no UTF-8 BOM on tracked text files.
+          text_exts = {".lua", ".toc", ".yml", ".yaml", ".md"}
+          text_names = {".pkgmeta", ".gitignore", ".gitattributes", ".luacheckrc", "LICENSE"}
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          for rel in tracked:
+              base = os.path.basename(rel)
+              _, ext = os.path.splitext(base)
+              if ext in text_exts or base in text_names:
+                  data = open(os.path.join(root, rel), "rb").read()
+                  if data.startswith(b"\xef\xbb\xbf"):
+                      errors.append(f"{rel}: contains UTF-8 BOM")
+                  if b"\r\n" in data:
+                      errors.append(f"{rel}: contains CRLF line endings")
+                  if data and not data.endswith(b"\n"):
+                      errors.append(f"{rel}: missing trailing newline")
+
+          if errors:
+              for err in errors:
+                  print(err, file=sys.stderr)
+              sys.exit(1)
+          print("All TOC, media, casing, and line-ending checks passed.")
+          PY

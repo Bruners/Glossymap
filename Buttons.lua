@@ -54,6 +54,7 @@ local ignoredFramesInitialized = false
 local hookedLibDBIcon = nil
 local compartmentHookInstalled = false
 local scanScheduled = false
+local compartmentSyncScheduled = false
 
 local KNOWN_GLOBAL_BUTTONS = {
 	{ globalKey = "Enchantrix", field = "MiniIcon", label = "Enchantrix" },
@@ -80,13 +81,16 @@ local function IsFrameForbiddenOrProtected(frame)
 	return false
 end
 
-local function IsMapPinFrame(frame)
+local function IsMapPinFrame(frame, hbdPins)
 	if not frame then
 		return false
 	end
-	local libStub = _G.LibStub
-	local hbd = libStub and libStub("HereBeDragons-Pins-2.0", true) or nil
-	if hbd and type(hbd.minimapPins) == "table" and hbd.minimapPins[frame] then
+	if hbdPins == nil then
+		local libStub = _G.LibStub
+		local hbd = libStub and libStub("HereBeDragons-Pins-2.0", true) or nil
+		hbdPins = (hbd and type(hbd.minimapPins) == "table") and hbd.minimapPins or false
+	end
+	if hbdPins and hbdPins[frame] then
 		return true
 	end
 	if frame.uiMapID ~= nil
@@ -105,6 +109,11 @@ local function AddIgnoredFrame(frame)
 	if frame then
 		ignoredFrames[frame] = true
 	end
+end
+
+local function RefreshDynamicIgnoredFrames()
+	AddIgnoredFrame(ns.borderFrame)
+	AddIgnoredFrame(TimeManagerClockButton)
 end
 
 local function RefreshIgnoredFrames()
@@ -511,34 +520,117 @@ local function SafeShowButton(button)
 	return ok
 end
 
-local function SyncCompartmentEntries()
+local function GetOrCreateCompartmentEntry(state, label)
+	local entry = state.cachedEntry
+	if not entry then
+		local button = state.button
+		entry = {
+			_glossymapManaged = true,
+			text = label,
+			icon = ResolveButtonIcon(state),
+			func = function(_, menuInputData)
+				local mouseButton = (type(menuInputData) == "table" and menuInputData.buttonName) or "LeftButton"
+				local onClick = button.GetScript and button:GetScript("OnClick") or nil
+				if onClick then
+					pcall(onClick, button, mouseButton, false)
+					return
+				end
+				local dataObject = state.isLibDBIcon and button.dataObject or nil
+				if dataObject and type(dataObject.OnClick) == "function" then
+					pcall(dataObject.OnClick, button, mouseButton)
+					return
+				end
+				local onMouseUp = button.GetScript and button:GetScript("OnMouseUp") or nil
+				if onMouseUp then
+					pcall(onMouseUp, button, mouseButton, true)
+					return
+				end
+				local onMouseDown = button.GetScript and button:GetScript("OnMouseDown") or nil
+				if onMouseDown then
+					pcall(onMouseDown, button, mouseButton)
+				end
+			end,
+			funcOnEnter = function(menuButton)
+				local dataObject = state.isLibDBIcon and button.dataObject or nil
+				if dataObject and type(dataObject.OnTooltipShow) == "function" and GameTooltip then
+					GameTooltip:SetOwner(menuButton, "ANCHOR_LEFT")
+					pcall(dataObject.OnTooltipShow, GameTooltip)
+					GameTooltip:Show()
+					return
+				end
+				if dataObject and type(dataObject.OnEnter) == "function" then
+					pcall(dataObject.OnEnter, menuButton)
+					return
+				end
+				local onEnter = button.GetScript and button:GetScript("OnEnter") or nil
+				if onEnter then
+					pcall(onEnter, button)
+					if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == button then
+						GameTooltip:ClearAllPoints()
+						GameTooltip:SetPoint("TOPRIGHT", menuButton, "TOPLEFT", -4, 0)
+					end
+				end
+				if GameTooltip and not GameTooltip:IsShown() then
+					GameTooltip:SetOwner(menuButton, "ANCHOR_LEFT")
+					GameTooltip:SetText(entry.text, 1, 1, 1)
+					GameTooltip:Show()
+				end
+			end,
+			funcOnLeave = function(menuButton)
+				local dataObject = state.isLibDBIcon and button.dataObject or nil
+				if dataObject and type(dataObject.OnLeave) == "function" then
+					pcall(dataObject.OnLeave, menuButton)
+				else
+					local onLeave = button.GetScript and button:GetScript("OnLeave") or nil
+					if onLeave then
+						pcall(onLeave, button)
+					end
+				end
+				if GameTooltip then
+					GameTooltip:Hide()
+				end
+			end,
+		}
+		state.cachedEntry = entry
+		return entry, true
+	end
+
+	local nextIcon = ResolveButtonIcon(state)
+	local metaChanged = (entry.text ~= label) or (entry.icon ~= nextIcon)
+	entry.text = label
+	entry.icon = nextIcon
+	return entry, metaChanged
+end
+
+local function SyncCompartmentEntries(skipVisibilityApply)
 	if not (AddonCompartmentFrame and type(AddonCompartmentFrame.registeredAddons) == "table") then
 		return
 	end
 
 	local registered = AddonCompartmentFrame.registeredAddons
-	for i = #registered, 1, -1 do
-		local entry = registered[i]
-		if type(entry) == "table" and entry._glossymapManaged then
-			table.remove(registered, i)
-		end
-	end
-	for _, state in pairs(managedButtons) do
-		state.compartmentEntry = nil
-	end
+	local currentEntries = {}
+	local existingKeys = {}
+	local wantEntries = ns.db and ns.db.minimapButtons == "COMPARTMENT"
 
-	if ns.db and ns.db.minimapButtons == "COMPARTMENT" then
-		local existingKeys = {}
-		for i = 1, #registered do
-			local entry = registered[i]
-			if type(entry) == "table" and type(entry.text) == "string" then
+	for i = 1, #registered do
+		local entry = registered[i]
+		if type(entry) == "table" then
+			if entry._glossymapManaged then
+				currentEntries[#currentEntries + 1] = entry
+			elseif wantEntries and type(entry.text) == "string" then
 				local key = NormalizeKey(entry.text)
 				if key ~= "" then
 					existingKeys[key] = true
 				end
 			end
 		end
+	end
 
+	local desiredEntries = {}
+	local desiredStates = {}
+	local entryMetaChanged = false
+
+	if wantEntries then
 		local ldbi = GetLibDBIcon()
 		for _, state in pairs(managedButtons) do
 			if state.wasHiddenByUs then
@@ -560,96 +652,81 @@ local function SyncCompartmentEntries()
 					end
 
 					if not duplicate then
-						local button = state.button
-						local entry = {
-							_glossymapManaged = true,
-							text = label,
-							icon = ResolveButtonIcon(state),
-							func = function(_, menuInputData)
-								local mouseButton = (type(menuInputData) == "table" and menuInputData.buttonName) or "LeftButton"
-								local onClick = button.GetScript and button:GetScript("OnClick") or nil
-								if onClick then
-									pcall(onClick, button, mouseButton, false)
-									return
-								end
-								local dataObject = state.isLibDBIcon and button.dataObject or nil
-								if dataObject and type(dataObject.OnClick) == "function" then
-									pcall(dataObject.OnClick, button, mouseButton)
-									return
-								end
-								local onMouseUp = button.GetScript and button:GetScript("OnMouseUp") or nil
-								if onMouseUp then
-									pcall(onMouseUp, button, mouseButton, true)
-									return
-								end
-								local onMouseDown = button.GetScript and button:GetScript("OnMouseDown") or nil
-								if onMouseDown then
-									pcall(onMouseDown, button, mouseButton)
-								end
-							end,
-							funcOnEnter = function(menuButton)
-								local dataObject = state.isLibDBIcon and button.dataObject or nil
-								if dataObject and type(dataObject.OnTooltipShow) == "function" and GameTooltip then
-									GameTooltip:SetOwner(menuButton, "ANCHOR_LEFT")
-									pcall(dataObject.OnTooltipShow, GameTooltip)
-									GameTooltip:Show()
-									return
-								end
-								if dataObject and type(dataObject.OnEnter) == "function" then
-									pcall(dataObject.OnEnter, menuButton)
-									return
-								end
-								local onEnter = button.GetScript and button:GetScript("OnEnter") or nil
-								if onEnter then
-									pcall(onEnter, button)
-									if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == button then
-										GameTooltip:ClearAllPoints()
-										GameTooltip:SetPoint("TOPRIGHT", menuButton, "TOPLEFT", -4, 0)
-									end
-								end
-								if GameTooltip and not GameTooltip:IsShown() then
-									GameTooltip:SetOwner(menuButton, "ANCHOR_LEFT")
-									GameTooltip:SetText(label, 1, 1, 1)
-									GameTooltip:Show()
-								end
-							end,
-							funcOnLeave = function(menuButton)
-								local dataObject = state.isLibDBIcon and button.dataObject or nil
-								if dataObject and type(dataObject.OnLeave) == "function" then
-									pcall(dataObject.OnLeave, menuButton)
-								else
-									local onLeave = button.GetScript and button:GetScript("OnLeave") or nil
-									if onLeave then
-										pcall(onLeave, button)
-									end
-								end
-								if GameTooltip then
-									GameTooltip:Hide()
-								end
-							end,
-						}
+						local entry, metaChanged = GetOrCreateCompartmentEntry(state, label)
+						if metaChanged then
+							entryMetaChanged = true
+						end
 						local labelKey = NormalizeKey(label)
 						if labelKey ~= "" then
 							existingKeys[labelKey] = true
 						end
-						state.compartmentEntry = entry
-						table.insert(registered, entry)
+						desiredEntries[#desiredEntries + 1] = entry
+						desiredStates[state] = entry
 					end
 				end
 			end
 		end
 	end
 
-	if InCombatLockdown() then
-		ns.pendingCombatRefresh = true
+	local changed = entryMetaChanged or (#currentEntries ~= #desiredEntries)
+	if not changed then
+		for i = 1, #currentEntries do
+			if currentEntries[i] ~= desiredEntries[i] then
+				changed = true
+				break
+			end
+		end
+	end
+
+	if changed then
+		for i = #registered, 1, -1 do
+			local entry = registered[i]
+			if type(entry) == "table" and entry._glossymapManaged then
+				table.remove(registered, i)
+			end
+		end
+		for _, state in pairs(managedButtons) do
+			state.compartmentEntry = desiredStates[state]
+		end
+		for i = 1, #desiredEntries do
+			table.insert(registered, desiredEntries[i])
+		end
+	end
+
+	if skipVisibilityApply then
 		return
 	end
-	if AddonCompartmentFrame.UpdateDisplay then
-		AddonCompartmentFrame:UpdateDisplay()
+	if InCombatLockdown() then
+		if changed then
+			ns.pendingCombatRefresh = true
+		end
+		return
+	end
+	if not changed then
+		return
 	end
 	if ns.db and ns.ApplyCompartmentVisibility then
 		ns.ApplyCompartmentVisibility()
+	elseif AddonCompartmentFrame.UpdateDisplay then
+		AddonCompartmentFrame:UpdateDisplay()
 	end
+end
+
+local function ScheduleCompartmentSync()
+	if compartmentSyncScheduled then
+		return
+	end
+	if not (C_Timer and C_Timer.After) then
+		SyncCompartmentEntries()
+		return
+	end
+	compartmentSyncScheduled = true
+	C_Timer.After(0, function()
+		compartmentSyncScheduled = false
+		if ns.db then
+			SyncCompartmentEntries()
+		end
+	end)
 end
 
 local function InstallVisibilityHooks(state)
@@ -673,7 +750,7 @@ local function InstallVisibilityHooks(state)
 		state.wasHiddenByUs = true
 		SafeHideButton(button)
 		if ns.db.minimapButtons == "COMPARTMENT" then
-			SyncCompartmentEntries()
+			ScheduleCompartmentSync()
 		end
 	end
 
@@ -684,7 +761,7 @@ local function InstallVisibilityHooks(state)
 		-- Respect intentional hides from the owning addon instead of forcing the button back or keeping a stale entry.
 		state.wasHiddenByUs = false
 		if state.compartmentEntry then
-			SyncCompartmentEntries()
+			ScheduleCompartmentSync()
 		end
 	end
 
@@ -793,11 +870,14 @@ local function HasTextureAssetAndHint(frame)
 	return hasAsset, hasHint
 end
 
-local function IsCustomMinimapButton(frame)
-	if IsFrameForbiddenOrProtected(frame) or IsIgnoredFrame(frame) or IsMapPinFrame(frame) then
+local function IsCustomMinimapButton(frame, hbdPins)
+	if IsFrameForbiddenOrProtected(frame) or IsIgnoredFrame(frame) then
 		return false
 	end
 	if not (frame.IsObjectType and frame:IsObjectType("Button")) then
+		return false
+	end
+	if IsMapPinFrame(frame, hbdPins) then
 		return false
 	end
 	if not (frame.IsMouseEnabled and frame:IsMouseEnabled()) then
@@ -857,11 +937,11 @@ local function IsCustomMinimapButton(frame)
 	return false
 end
 
-local function ScanChildrenList(...)
+local function ScanChildrenList(hbdPins, ...)
 	local numChildren = select("#", ...)
 	for i = 1, numChildren do
 		local child = select(i, ...)
-		if child and not managedButtons[child] and IsCustomMinimapButton(child) then
+		if child and not managedButtons[child] and IsCustomMinimapButton(child, hbdPins) then
 			local name = child:GetName()
 			local ldbiSuffix = type(name) == "string" and string.match(name, "^LibDBIcon10_(.+)$") or nil
 			if ldbiSuffix then
@@ -873,11 +953,11 @@ local function ScanChildrenList(...)
 	end
 end
 
-local function ScanParentChildren(parent)
+local function ScanParentChildren(parent, hbdPins)
 	if not parent or not parent.GetChildren then
 		return
 	end
-	ScanChildrenList(parent:GetChildren())
+	ScanChildrenList(hbdPins, parent:GetChildren())
 end
 
 local function EnsureCompartmentHook()
@@ -927,7 +1007,15 @@ local function ScanKnownGlobalButtons()
 end
 
 local function ScanAllButtons()
-	RefreshIgnoredFrames()
+	if not ignoredFramesInitialized then
+		RefreshIgnoredFrames()
+	else
+		RefreshDynamicIgnoredFrames()
+	end
+
+	local libStub = _G.LibStub
+	local hbd = libStub and libStub("HereBeDragons-Pins-2.0", true) or nil
+	local hbdPins = (hbd and type(hbd.minimapPins) == "table") and hbd.minimapPins or false
 
 	local ldbi = GetLibDBIcon()
 	if ldbi then
@@ -952,13 +1040,13 @@ local function ScanAllButtons()
 	end
 
 	ScanKnownGlobalButtons()
-	ScanParentChildren(Minimap)
-	ScanParentChildren(MinimapBackdrop)
-	ScanParentChildren(MinimapCluster)
+	ScanParentChildren(Minimap, hbdPins)
+	ScanParentChildren(MinimapBackdrop, hbdPins)
+	ScanParentChildren(MinimapCluster, hbdPins)
 end
 
 --- Discover third-party minimap buttons and apply the configured SHOW, HIDE, or COMPARTMENT mode.
-function ns:ApplyMinimapButtons()
+function ns:ApplyMinimapButtons(skipVisibilityApply)
 	if not self.db or not Minimap then
 		return
 	end
@@ -974,7 +1062,7 @@ function ns:ApplyMinimapButtons()
 
 	local mode = self.db.minimapButtons or self.DEFAULTS.minimapButtons
 	if mode == "SHOW" then
-		SyncCompartmentEntries()
+		SyncCompartmentEntries(skipVisibilityApply)
 		for _, state in pairs(managedButtons) do
 			if state.wasHiddenByUs then
 				state.wasHiddenByUs = false
@@ -993,7 +1081,7 @@ function ns:ApplyMinimapButtons()
 			SafeHideButton(state.button)
 		end
 	end
-	SyncCompartmentEntries()
+	SyncCompartmentEntries(skipVisibilityApply)
 end
 
 --- Schedule a single deferred scan on the next frame for load-on-demand addons when buttons are hidden or moved.

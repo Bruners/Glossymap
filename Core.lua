@@ -530,7 +530,8 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2)
+eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
 	if event == "ADDON_LOADED" then
 		if arg1 == addonName then
 			if initialized then
@@ -581,6 +582,10 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1, arg2)
 		if ns.pendingCombatRefresh then
 			ns.pendingCombatRefresh = false
 			ns:ApplyAll()
+		end
+	elseif event == "ZONE_CHANGED_NEW_AREA" then
+		if initialized and ns.db and ns.db.showCompass and ns.ApplyCompassSetting then
+			ns:ApplyCompassSetting()
 		end
 	end
 end)

@@ -179,76 +179,15 @@ local function GetShapeOptions()
 	return container:GetData()
 end
 
-local function GetZonePositionOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.ZONE_POSITION_ORDER do
-		local posId = ns.ZONE_POSITION_ORDER[i]
-		container:Add(posId, L[ns.ZONE_POSITIONS[posId]])
+local function MakeDropdownOptions(orderList, labelMap)
+	return function()
+		local container = Settings.CreateControlTextContainer()
+		for i = 1, #orderList do
+			local id = orderList[i]
+			container:Add(id, L[labelMap[id]])
+		end
+		return container:GetData()
 	end
-	return container:GetData()
-end
-
-local function GetClockPositionOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.CLOCK_POSITION_ORDER do
-		local posId = ns.CLOCK_POSITION_ORDER[i]
-		container:Add(posId, L[ns.CLOCK_POSITIONS[posId]])
-	end
-	return container:GetData()
-end
-
-local function GetClockFormatOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.CLOCK_FORMAT_ORDER do
-		local formatId = ns.CLOCK_FORMAT_ORDER[i]
-		container:Add(formatId, L[ns.CLOCK_FORMATS[formatId]])
-	end
-	return container:GetData()
-end
-
-local function GetDielPositionOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.DIEL_POSITION_ORDER do
-		local posId = ns.DIEL_POSITION_ORDER[i]
-		container:Add(posId, L[ns.DIEL_POSITIONS[posId]])
-	end
-	return container:GetData()
-end
-
-local function GetTrackingPositionOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.TRACKING_POSITION_ORDER do
-		local posId = ns.TRACKING_POSITION_ORDER[i]
-		container:Add(posId, L[ns.TRACKING_POSITIONS[posId]])
-	end
-	return container:GetData()
-end
-
-local function GetMailPositionOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.MAIL_POSITION_ORDER do
-		local posId = ns.MAIL_POSITION_ORDER[i]
-		container:Add(posId, L[ns.MAIL_POSITIONS[posId]])
-	end
-	return container:GetData()
-end
-
-local function GetMinimapButtonModeOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.MINIMAP_BUTTON_MODE_ORDER do
-		local modeId = ns.MINIMAP_BUTTON_MODE_ORDER[i]
-		container:Add(modeId, L[ns.MINIMAP_BUTTON_MODES[modeId]])
-	end
-	return container:GetData()
-end
-
-local function GetCompartmentPositionOptions()
-	local container = Settings.CreateControlTextContainer()
-	for i = 1, #ns.COMPARTMENT_POSITION_ORDER do
-		local posId = ns.COMPARTMENT_POSITION_ORDER[i]
-		container:Add(posId, L[ns.COMPARTMENT_POSITIONS[posId]])
-	end
-	return container:GetData()
 end
 
 --- Register the Glossymap vertical settings category in Blizzard's built-in AddOn Options menu.
@@ -339,7 +278,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, zonePosSetting, GetZonePositionOptions, L.OPT_ZONE_TEXT_POSITION_TOOLTIP)
+		Settings.CreateDropdown(category, zonePosSetting, MakeDropdownOptions(ns.ZONE_POSITION_ORDER, ns.ZONE_POSITIONS), L.OPT_ZONE_TEXT_POSITION_TOOLTIP)
 	end
 
 	local clockPosSetting = BindSetting(
@@ -353,7 +292,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, clockPosSetting, GetClockPositionOptions, L.OPT_CLOCK_POSITION_TOOLTIP)
+		Settings.CreateDropdown(category, clockPosSetting, MakeDropdownOptions(ns.CLOCK_POSITION_ORDER, ns.CLOCK_POSITIONS), L.OPT_CLOCK_POSITION_TOOLTIP)
 	end
 
 	local clockFormatSetting = BindSetting(
@@ -367,7 +306,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, clockFormatSetting, GetClockFormatOptions, L.OPT_CLOCK_FORMAT_TOOLTIP)
+		Settings.CreateDropdown(category, clockFormatSetting, MakeDropdownOptions(ns.CLOCK_FORMAT_ORDER, ns.CLOCK_FORMATS), L.OPT_CLOCK_FORMAT_TOOLTIP)
 	end
 
 	local cleanTrackingSetting = BindSetting(
@@ -393,7 +332,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, trackingPosSetting, GetTrackingPositionOptions, L.OPT_TRACKING_POSITION_TOOLTIP)
+		Settings.CreateDropdown(category, trackingPosSetting, MakeDropdownOptions(ns.TRACKING_POSITION_ORDER, ns.TRACKING_POSITIONS), L.OPT_TRACKING_POSITION_TOOLTIP)
 	end
 
 	local mailPosSetting = BindSetting(
@@ -407,7 +346,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, mailPosSetting, GetMailPositionOptions, L.OPT_MAIL_POSITION_TOOLTIP)
+		Settings.CreateDropdown(category, mailPosSetting, MakeDropdownOptions(ns.MAIL_POSITION_ORDER, ns.MAIL_POSITIONS), L.OPT_MAIL_POSITION_TOOLTIP)
 	end
 
 	local cleanDielSetting = BindSetting(
@@ -433,7 +372,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, dielPosSetting, GetDielPositionOptions, L.OPT_DIEL_POSITION_TOOLTIP)
+		Settings.CreateDropdown(category, dielPosSetting, MakeDropdownOptions(ns.DIEL_POSITION_ORDER, ns.DIEL_POSITIONS), L.OPT_DIEL_POSITION_TOOLTIP)
 	end
 
 	local zoomSetting = BindSetting(
@@ -475,7 +414,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, buttonsSetting, GetMinimapButtonModeOptions, L.OPT_MINIMAP_BUTTONS_TOOLTIP)
+		Settings.CreateDropdown(category, buttonsSetting, MakeDropdownOptions(ns.MINIMAP_BUTTON_MODE_ORDER, ns.MINIMAP_BUTTON_MODES), L.OPT_MINIMAP_BUTTONS_TOOLTIP)
 	end
 
 	local compartmentPosSetting = BindSetting(
@@ -489,7 +428,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, compartmentPosSetting, GetCompartmentPositionOptions, L.OPT_COMPARTMENT_POSITION_TOOLTIP)
+		Settings.CreateDropdown(category, compartmentPosSetting, MakeDropdownOptions(ns.COMPARTMENT_POSITION_ORDER, ns.COMPARTMENT_POSITIONS), L.OPT_COMPARTMENT_POSITION_TOOLTIP)
 	end
 
 	Settings.RegisterAddOnCategory(category)
