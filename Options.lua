@@ -145,9 +145,9 @@ local COMPARTMENT_POSITION_ALIASES = {
 	off = "HIDDEN",
 }
 
-local function BindSetting(key, variable, varType, label, defaultValue, onChange)
+local function BindSetting(targetCategory, key, variable, varType, label, defaultValue, onChange)
 	local setting = Settings.RegisterAddOnSetting(
-		category,
+		targetCategory,
 		variable,
 		key,
 		ns.db,
@@ -208,8 +208,12 @@ function ns:InitOptions()
 	end
 
 	category = Settings.RegisterVerticalLayoutCategory(L.ADDON_NAME)
+	local widgetsCategory = (Settings.RegisterVerticalLayoutSubcategory
+		and Settings.RegisterVerticalLayoutSubcategory(category, L.CATEGORY_WIDGETS_BUTTONS))
+		or category
 
 	local shapeSetting = BindSetting(
+		category,
 		"shape",
 		"GLOSSYMAP_SHAPE",
 		Settings.VarType.String,
@@ -224,6 +228,7 @@ function ns:InitOptions()
 	end
 
 	local sizeSetting = BindSetting(
+		category,
 		"minimapSize",
 		"GLOSSYMAP_MINIMAP_SIZE",
 		Settings.VarType.Number,
@@ -244,6 +249,7 @@ function ns:InitOptions()
 	end
 
 	local compassSetting = BindSetting(
+		category,
 		"showCompass",
 		"GLOSSYMAP_SHOW_COMPASS",
 		Settings.VarType.Boolean,
@@ -256,6 +262,7 @@ function ns:InitOptions()
 	Settings.CreateCheckbox(category, compassSetting, L.OPT_SHOW_COMPASS_TOOLTIP)
 
 	local cleanZoneSetting = BindSetting(
+		category,
 		"cleanZoneText",
 		"GLOSSYMAP_CLEAN_ZONE_TEXT",
 		Settings.VarType.Boolean,
@@ -268,6 +275,7 @@ function ns:InitOptions()
 	Settings.CreateCheckbox(category, cleanZoneSetting, L.OPT_CLEAN_ZONE_TEXT_TOOLTIP)
 
 	local zonePosSetting = BindSetting(
+		category,
 		"zoneTextPosition",
 		"GLOSSYMAP_ZONE_TEXT_POSITION",
 		Settings.VarType.String,
@@ -282,6 +290,7 @@ function ns:InitOptions()
 	end
 
 	local clockPosSetting = BindSetting(
+		category,
 		"clockPosition",
 		"GLOSSYMAP_CLOCK_POSITION",
 		Settings.VarType.String,
@@ -296,6 +305,7 @@ function ns:InitOptions()
 	end
 
 	local clockFormatSetting = BindSetting(
+		category,
 		"clockFormat",
 		"GLOSSYMAP_CLOCK_FORMAT",
 		Settings.VarType.String,
@@ -310,6 +320,7 @@ function ns:InitOptions()
 	end
 
 	local cleanTrackingSetting = BindSetting(
+		widgetsCategory,
 		"cleanTrackingButton",
 		"GLOSSYMAP_CLEAN_TRACKING_BUTTON",
 		Settings.VarType.Boolean,
@@ -319,9 +330,10 @@ function ns:InitOptions()
 			ns:ApplyTrackingStyleSetting()
 		end
 	)
-	Settings.CreateCheckbox(category, cleanTrackingSetting, L.OPT_CLEAN_TRACKING_TOOLTIP)
+	Settings.CreateCheckbox(widgetsCategory, cleanTrackingSetting, L.OPT_CLEAN_TRACKING_TOOLTIP)
 
 	local trackingPosSetting = BindSetting(
+		widgetsCategory,
 		"trackingPosition",
 		"GLOSSYMAP_TRACKING_POSITION",
 		Settings.VarType.String,
@@ -332,10 +344,11 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, trackingPosSetting, MakeDropdownOptions(ns.TRACKING_POSITION_ORDER, ns.TRACKING_POSITIONS), L.OPT_TRACKING_POSITION_TOOLTIP)
+		Settings.CreateDropdown(widgetsCategory, trackingPosSetting, MakeDropdownOptions(ns.TRACKING_POSITION_ORDER, ns.TRACKING_POSITIONS), L.OPT_TRACKING_POSITION_TOOLTIP)
 	end
 
 	local mailPosSetting = BindSetting(
+		widgetsCategory,
 		"mailPosition",
 		"GLOSSYMAP_MAIL_POSITION",
 		Settings.VarType.String,
@@ -346,10 +359,11 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, mailPosSetting, MakeDropdownOptions(ns.MAIL_POSITION_ORDER, ns.MAIL_POSITIONS), L.OPT_MAIL_POSITION_TOOLTIP)
+		Settings.CreateDropdown(widgetsCategory, mailPosSetting, MakeDropdownOptions(ns.MAIL_POSITION_ORDER, ns.MAIL_POSITIONS), L.OPT_MAIL_POSITION_TOOLTIP)
 	end
 
 	local cleanDielSetting = BindSetting(
+		widgetsCategory,
 		"cleanDiel",
 		"GLOSSYMAP_CLEAN_DIEL",
 		Settings.VarType.Boolean,
@@ -359,9 +373,10 @@ function ns:InitOptions()
 			ns:ApplyDielStyleSetting()
 		end
 	)
-	Settings.CreateCheckbox(category, cleanDielSetting, L.OPT_CLEAN_DIEL_TOOLTIP)
+	Settings.CreateCheckbox(widgetsCategory, cleanDielSetting, L.OPT_CLEAN_DIEL_TOOLTIP)
 
 	local dielPosSetting = BindSetting(
+		widgetsCategory,
 		"dielPosition",
 		"GLOSSYMAP_DIEL_POSITION",
 		Settings.VarType.String,
@@ -372,10 +387,11 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, dielPosSetting, MakeDropdownOptions(ns.DIEL_POSITION_ORDER, ns.DIEL_POSITIONS), L.OPT_DIEL_POSITION_TOOLTIP)
+		Settings.CreateDropdown(widgetsCategory, dielPosSetting, MakeDropdownOptions(ns.DIEL_POSITION_ORDER, ns.DIEL_POSITIONS), L.OPT_DIEL_POSITION_TOOLTIP)
 	end
 
 	local zoomSetting = BindSetting(
+		widgetsCategory,
 		"hideZoomButtons",
 		"GLOSSYMAP_HIDE_ZOOM_BUTTONS",
 		Settings.VarType.Boolean,
@@ -385,9 +401,10 @@ function ns:InitOptions()
 			ns:ApplyZoomSetting()
 		end
 	)
-	Settings.CreateCheckbox(category, zoomSetting, L.OPT_HIDE_ZOOM_TOOLTIP)
+	Settings.CreateCheckbox(widgetsCategory, zoomSetting, L.OPT_HIDE_ZOOM_TOOLTIP)
 
 	local calendarSetting = BindSetting(
+		widgetsCategory,
 		"hideCalendar",
 		"GLOSSYMAP_HIDE_CALENDAR",
 		Settings.VarType.Boolean,
@@ -397,9 +414,10 @@ function ns:InitOptions()
 			ns:ApplyCalendarSetting()
 		end
 	)
-	Settings.CreateCheckbox(category, calendarSetting, L.OPT_HIDE_CALENDAR_TOOLTIP)
+	Settings.CreateCheckbox(widgetsCategory, calendarSetting, L.OPT_HIDE_CALENDAR_TOOLTIP)
 
 	local buttonsSetting = BindSetting(
+		widgetsCategory,
 		"minimapButtons",
 		"GLOSSYMAP_MINIMAP_BUTTONS",
 		Settings.VarType.String,
@@ -414,10 +432,11 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, buttonsSetting, MakeDropdownOptions(ns.MINIMAP_BUTTON_MODE_ORDER, ns.MINIMAP_BUTTON_MODES), L.OPT_MINIMAP_BUTTONS_TOOLTIP)
+		Settings.CreateDropdown(widgetsCategory, buttonsSetting, MakeDropdownOptions(ns.MINIMAP_BUTTON_MODE_ORDER, ns.MINIMAP_BUTTON_MODES), L.OPT_MINIMAP_BUTTONS_TOOLTIP)
 	end
 
 	local compartmentPosSetting = BindSetting(
+		widgetsCategory,
 		"compartmentPosition",
 		"GLOSSYMAP_COMPARTMENT_POSITION",
 		Settings.VarType.String,
@@ -428,7 +447,7 @@ function ns:InitOptions()
 		end
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
-		Settings.CreateDropdown(category, compartmentPosSetting, MakeDropdownOptions(ns.COMPARTMENT_POSITION_ORDER, ns.COMPARTMENT_POSITIONS), L.OPT_COMPARTMENT_POSITION_TOOLTIP)
+		Settings.CreateDropdown(widgetsCategory, compartmentPosSetting, MakeDropdownOptions(ns.COMPARTMENT_POSITION_ORDER, ns.COMPARTMENT_POSITIONS), L.OPT_COMPARTMENT_POSITION_TOOLTIP)
 	end
 
 	Settings.RegisterAddOnCategory(category)

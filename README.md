@@ -38,7 +38,7 @@ Clean, low-memory minimap skin for **WoW Forever** using the Chinchilla Gloss bo
 
 ## Options & Slash Commands
 
-Open **Escape -> Options -> AddOns -> Glossymap**, click Glossymap in the AddOn Compartment (when shown), or use:
+Open **Escape -> Options -> AddOns -> Glossymap** (and its **Widgets & Buttons** subcategory), click Glossymap in the AddOn Compartment (when shown), or use:
 
 - `/glossymap` or `/gmap` — open Glossymap options
 - `/glossymap shape <square|round|tl|tr|bl|br>` — change border shape
@@ -60,7 +60,7 @@ Open **Escape -> Options -> AddOns -> Glossymap**, click Glossymap in the AddOn 
 
 - **Decorative overlay (`GlossymapBorderFrame`)**: `EnableMouse(false)`, `smartNavigationIgnored = true`, `ignoreInLayout = true` — does not capture focus or block navigation.
 - **Zone text button (`MinimapCluster.ZoneTextButton`)**: native Blizzard button scripts and `buttonContext` are preserved unchanged.
-- **Options panel**: registered via native `Settings.RegisterVerticalLayoutCategory` / `Blizzard_Settings_Shared` controls (Blizzard owns focus and navigation).
+- **Options panel**: registered via native `Settings.RegisterVerticalLayoutCategory` / `Settings.RegisterVerticalLayoutSubcategory` / `Blizzard_Settings_Shared` controls (Blizzard owns focus and navigation).
 - **Physical gamepad testing**: **not run**.
 
 ## Assets

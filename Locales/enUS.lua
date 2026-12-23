@@ -2,6 +2,7 @@ local _, ns = ...
 
 local L = {
 	ADDON_NAME = "Glossymap",
+	CATEGORY_WIDGETS_BUTTONS = "Widgets & Buttons",
 	COMPARTMENT_TOOLTIP = "Click to open Glossymap options.",
 
 	SHAPE_SQUARE = "Square",
