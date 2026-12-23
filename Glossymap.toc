@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Glossymap
+## Notes: Clean, low-memory glossy minimap for WoW Forever with selectable square, round, and corner borders.
+## Author: Bruners
+## Version: @project-version@
+## Category-enUS: Map
+## IconTexture: Interface\AddOns\Glossymap\Media\Logo.tga
+## X-License: BSD-3-Clause
+## X-Curse-Project-ID: 1897313
+## SavedVariables: GlossymapDB
+## AddonCompartmentFunc: Glossymap_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: Glossymap_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: Glossymap_OnAddonCompartmentLeave
+
+Locales\enUS.lua
+Core.lua
+Minimap.lua
+Buttons.lua
+Options.lua
