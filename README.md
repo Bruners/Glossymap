@@ -9,7 +9,7 @@ Clean, low-memory minimap skin for **WoW Forever** using the Chinchilla Gloss bo
 - **Target**: WoW Forever (`forever`)
 - **Interface**: `16001`
 - **Pinned Blizzard source**: `Gethe/wow-ui-source` commit `734f065329cff4992835b01a84f210a297db91b6` (`1.60.1.71037`)
-- **SavedVariables**: `GlossymapDB` (account-wide, schema v7)
+- **SavedVariables**: `GlossymapDB` (account-wide, schema v8)
 
 ## Features
 
@@ -32,7 +32,7 @@ Clean, low-memory minimap skin for **WoW Forever** using the Chinchilla Gloss bo
 - **Zoom Buttons toggle**: hides `+` / `-` buttons completely when enabled, or keeps them persistently visible above the Gloss border at the bottom-right corner (with crisp fallback `+`/`-` buttons if the Retail zoom atlases are absent) when disabled.
 - **Clutter toggles** for zoom buttons (mouse wheel zoom stays active) and calendar button.
 - **Extra Minimap Buttons mode** (`Move to AddOn Compartment` default, `Show Normally`, `Hide All`): manages both `LibDBIcon-1.0` and custom third-party minimap buttons (excluding Blizzard frames, Glossymap's border, protected/forbidden frames, and map pin overlays). Moved buttons forward clicks and tooltips cleanly, deduplicate against existing AddOn Compartment entries, track load-on-demand addons, respect owner hides without mutating foreign `SavedVariables`, and automatically show the AddOn Compartment when switching to compartment mode.
-- **AddOn Compartment Position** (`Outside Top-Right` default, `Outside Top-Left`, `Outside Bottom-Right`, `Outside Bottom-Left`, `Top-Right`, `Top-Left`, `Bottom-Right`, `Bottom-Left`, `Blizzard Default`, `Hidden`): anchors `AddonCompartmentFrame` directly to `Minimap` instead of following Blizzard's `ZoneTextButton` → `GameTimeFrame` chain, so moving the Zone Text label never drags the compartment button with it.
+- **AddOn Compartment Position** (`Outside Top-Left` default, `Outside Top-Right`, `Outside Bottom-Left`, `Outside Bottom-Right`, `Top-Right`, `Top-Left`, `Bottom-Right`, `Bottom-Left`, `Blizzard Default`, `Hidden`): anchors `AddonCompartmentFrame` directly to `Minimap` instead of following Blizzard's `ZoneTextButton` → `GameTimeFrame` chain, so moving the Zone Text label never drags the compartment button with it.
 - **Edit Mode compatible**: skins `Minimap` in place without replacing `Minimap` or `MinimapCluster` scripts; hooks `MinimapCluster.UpdateMinimapConfig` and `SetHeaderUnderneath` via `hooksecurefunc`.
 - **Combat-safe**: frame reposition/show/hide calls defer during `InCombatLockdown()` and flush on `PLAYER_REGEN_ENABLED`.
 

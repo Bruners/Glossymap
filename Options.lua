@@ -115,7 +115,7 @@ local TRACKING_POSITION_ALIASES = {
 
 local COMPARTMENT_POSITION_ALIASES = {
 	otr = "OUTSIDE_TOPRIGHT",
-	outside = "OUTSIDE_TOPRIGHT",
+	outside = "OUTSIDE_TOPLEFT",
 	["outside-topright"] = "OUTSIDE_TOPRIGHT",
 	outsidetopright = "OUTSIDE_TOPRIGHT",
 	otl = "OUTSIDE_TOPLEFT",

@@ -1,7 +1,7 @@
 local addonName, ns = ...
 local L = ns.L
 
-local CURRENT_SCHEMA = 7
+local CURRENT_SCHEMA = 8
 local MEDIA_PATH = "Interface\\AddOns\\Glossymap\\Media\\"
 
 ns.MEDIA_PATH = MEDIA_PATH
@@ -28,7 +28,7 @@ ns.DEFAULTS = {
 	hideZoomButtons = true,
 	hideCalendar = true,
 	minimapButtons = "COMPARTMENT",
-	compartmentPosition = "OUTSIDE_TOPRIGHT",
+	compartmentPosition = "OUTSIDE_TOPLEFT",
 }
 
 ns.SHAPE_ORDER = {
@@ -189,10 +189,10 @@ ns.MINIMAP_BUTTON_MODES = {
 }
 
 ns.COMPARTMENT_POSITION_ORDER = {
-	"OUTSIDE_TOPRIGHT",
 	"OUTSIDE_TOPLEFT",
-	"OUTSIDE_BOTTOMRIGHT",
+	"OUTSIDE_TOPRIGHT",
 	"OUTSIDE_BOTTOMLEFT",
+	"OUTSIDE_BOTTOMRIGHT",
 	"TOPRIGHT",
 	"TOPLEFT",
 	"BOTTOMRIGHT",
@@ -283,9 +283,14 @@ local function InitializeDatabase()
 	end
 	if version < 7 then
 		if GlossymapDB.compartmentPosition == nil and type(GlossymapDB.hideAddonCompartment) == "boolean" then
-			GlossymapDB.compartmentPosition = GlossymapDB.hideAddonCompartment and "HIDDEN" or "OUTSIDE_TOPRIGHT"
+			GlossymapDB.compartmentPosition = GlossymapDB.hideAddonCompartment and "HIDDEN" or "OUTSIDE_TOPLEFT"
 		end
 		GlossymapDB.hideAddonCompartment = nil
+	end
+	if version < 8 then
+		if GlossymapDB.compartmentPosition == "OUTSIDE_TOPRIGHT" then
+			GlossymapDB.compartmentPosition = "OUTSIDE_TOPLEFT"
+		end
 	end
 
 	-- Validate every key uniformly so saved false values are retained across loads.

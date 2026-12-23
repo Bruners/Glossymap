@@ -12,6 +12,6 @@ Initial release for **WoW Forever** (`16001`).
 - Clean Day / Night indicator (borderless circular icon) and shape-aware position options (default `Hidden`).
 - Clean tracking button (borderless magnifying glass) and shape-aware position options.
 - Shape-aware mail indicator positioning plus zoom button and calendar visibility toggles.
-- Extra minimap button management (`Move to AddOn Compartment` default, `Show Normally`, `Hide All`) with independent **AddOn Compartment Position** anchoring (default `Outside Top-Right`, decoupled from Zone Text).
+- Extra minimap button management (`Move to AddOn Compartment` default, `Show Normally`, `Hide All`) with independent **AddOn Compartment Position** anchoring (default `Outside Top-Left`, decoupled from Zone Text).
 - Native Blizzard Settings panel (`Options -> AddOns -> Glossymap`), `/glossymap` / `/gmap` slash commands, AddOn Compartment hover tooltip, and Glossymap `IconTexture` logo.
 - Zero external library dependencies and BSD-3-Clause license.

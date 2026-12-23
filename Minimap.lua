@@ -592,9 +592,14 @@ local function ApplyZoneTextPosition()
 		zoneBtn:SetSize(math_max(120, Minimap:GetWidth() or 198), 18)
 		if MinimapZoneText then
 			MinimapZoneText:ClearAllPoints()
+			local compPos = ns.db.compartmentPosition or ns.DEFAULTS.compartmentPosition
 			if clockPos == "DEFAULT" then
 				MinimapZoneText:SetPoint("TOPLEFT", zoneBtn, "TOPLEFT", 0, 0)
 				MinimapZoneText:SetPoint("BOTTOMRIGHT", zoneBtn, "BOTTOMRIGHT", clockReserve, 0)
+			elseif compPos == "OUTSIDE_TOPRIGHT" then
+				-- Symmetrical padding keeps centered zone text aligned over N while clearing the top-right compartment.
+				MinimapZoneText:SetPoint("TOPLEFT", zoneBtn, "TOPLEFT", 26, 0)
+				MinimapZoneText:SetPoint("BOTTOMRIGHT", zoneBtn, "BOTTOMRIGHT", -26, 0)
 			else
 				MinimapZoneText:SetAllPoints(zoneBtn)
 			end
@@ -1317,13 +1322,18 @@ local function ApplyCompartmentPosition()
 
 	if pos == "OUTSIDE_TOPRIGHT" then
 		AddonCompartmentFrame:ClearAllPoints()
-		AddonCompartmentFrame:SetPoint("TOPLEFT", Minimap, "TOPRIGHT", 4, 0)
+		AddonCompartmentFrame:SetPoint("BOTTOMRIGHT", Minimap, "TOPRIGHT", -2, 5)
 	elseif pos == "OUTSIDE_TOPLEFT" then
 		AddonCompartmentFrame:ClearAllPoints()
 		AddonCompartmentFrame:SetPoint("TOPRIGHT", Minimap, "TOPLEFT", -4, 0)
 	elseif pos == "OUTSIDE_BOTTOMRIGHT" then
 		AddonCompartmentFrame:ClearAllPoints()
-		AddonCompartmentFrame:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMRIGHT", 4, 0)
+		local clockPos = ns.db.clockPosition or ns.DEFAULTS.clockPosition
+		if clockPos == "BOTTOMRIGHT" and TimeManagerClockButton and TimeManagerClockButton:IsShown() then
+			AddonCompartmentFrame:SetPoint("RIGHT", TimeManagerClockButton, "LEFT", -4, 0)
+		else
+			AddonCompartmentFrame:SetPoint("TOPRIGHT", Minimap, "BOTTOMRIGHT", -2, -6)
+		end
 	elseif pos == "OUTSIDE_BOTTOMLEFT" then
 		AddonCompartmentFrame:ClearAllPoints()
 		AddonCompartmentFrame:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMLEFT", -4, 0)
@@ -1607,6 +1617,9 @@ function ns:ApplyClockSetting()
 	InstallHooks()
 	ApplyClockPosition()
 	ApplyZoneTextPosition()
+	if self.db.compartmentPosition == "OUTSIDE_BOTTOMRIGHT" then
+		ApplyCompartmentPosition()
+	end
 end
 
 --- Apply clean vs framed tracking button styling.
@@ -1692,6 +1705,7 @@ function ns:ApplyCompartmentSetting()
 	end
 	InstallHooks()
 	ApplyCompartmentPosition()
+	ApplyZoneTextPosition()
 end
 
 --- Apply size, border, mask, compass, zone text, mail icon, clutter settings, and button positions.
