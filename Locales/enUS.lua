@@ -12,6 +12,9 @@ local L = {
 	SHAPE_CORNER_BOTTOMLEFT = "Round Bottom-Left",
 	SHAPE_CORNER_BOTTOMRIGHT = "Round Bottom-Right",
 
+	BORDER_STYLE_GLOSS = "Glossy",
+	BORDER_STYLE_THIN = "Thin Black",
+
 	ZONE_POS_BOTTOMLEFT = "Bottom-Left",
 	ZONE_POS_TOP = "Top",
 	ZONE_POS_DEFAULT = "Blizzard Default",
@@ -74,6 +77,9 @@ local L = {
 	OPT_SHAPE = "Border Shape",
 	OPT_SHAPE_TOOLTIP = "Choose a square, round, or single rounded corner border and matching minimap mask.",
 
+	OPT_BORDER_STYLE = "Border Style",
+	OPT_BORDER_STYLE_TOOLTIP = "Choose between the glossy overlay border or a clean thin black border.",
+
 	OPT_MINIMAP_SIZE = "Minimap Size",
 	OPT_MINIMAP_SIZE_TOOLTIP = "Adjust the width and height of the minimap in pixels.",
 	SIZE_VALUE_FORMAT = "%d px",
@@ -125,6 +131,8 @@ local L = {
 	RESET_DONE = "Glossymap: Settings reset to defaults.",
 	SHAPE_CHANGED = "Glossymap: Border shape set to %s.",
 	INVALID_SHAPE = "Glossymap: Unknown shape '%s'. Valid options: square, round, tl, tr, bl, br.",
+	STYLE_CHANGED = "Glossymap: Border style set to %s.",
+	INVALID_STYLE = "Glossymap: Unknown border style '%s'. Valid options: gloss, thin.",
 	SIZE_CHANGED = "Glossymap: Minimap size set to %d px.",
 	INVALID_SIZE = "Glossymap: Size must be a number between %d and %d.",
 	CLOCK_CHANGED = "Glossymap: Clock position set to %s.",
@@ -141,6 +149,7 @@ local L = {
 	HELP_HEADER = "Glossymap commands:",
 	HELP_OPEN = "  /glossymap - Open addon options",
 	HELP_SHAPE = "  /glossymap shape <square|round|tl|tr|bl|br> - Change border shape",
+	HELP_STYLE = "  /glossymap style <gloss|thin> - Change border style",
 	HELP_SIZE = "  /glossymap size <120-320> - Set minimap size in pixels",
 	HELP_CLOCK = "  /glossymap clock <br|bl|tr|tl|top|bottom|default|hidden|24h|12h> - Change clock position or format",
 	HELP_DIEL = "  /glossymap diel <tr|tl|br|bl|outside|default|hidden> - Change day/night indicator position",

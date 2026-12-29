@@ -456,10 +456,13 @@ local function ApplyBorderAndMask()
 		Minimap:SetMaskTexture(shapeDef.mask)
 	end
 
+	local useThin = ns.db.borderStyle == "THIN"
+	local roundTex = useThin and ns.BORDER_THIN_ROUND or ns.BORDER_ROUND
+	local squareTex = useThin and ns.BORDER_THIN_SQUARE or ns.BORDER_SQUARE
 	for i = 1, #QUADRANT_KEYS do
 		local qKey = QUADRANT_KEYS[i]
 		local qType = shapeDef.quadrants[qKey]
-		local texturePath = (qType == "ROUND") and ns.BORDER_ROUND or ns.BORDER_SQUARE
+		local texturePath = (qType == "ROUND") and roundTex or squareTex
 		quadrantTextures[qKey]:SetTexture(texturePath)
 	end
 
@@ -1565,6 +1568,15 @@ function ns:ApplyShape()
 	self:RefreshMinimapButtons()
 end
 
+--- Apply border artwork style (Glossy or Thin Black) without re-anchoring widgets.
+function ns:ApplyBorderStyleSetting()
+	if not self.db or not Minimap then
+		return
+	end
+	InstallHooks()
+	ApplyBorderAndMask()
+end
+
 --- Apply minimap dimensions and reposition anchored widgets without re-scanning third-party buttons.
 function ns:ApplySize()
 	if not self.db or not Minimap then
@@ -1580,6 +1592,15 @@ function ns:ApplySize()
 	ApplyZoomVisibility()
 	ApplyCompartmentPosition()
 	self:RefreshMinimapButtons()
+end
+
+--- Apply border artwork style (Glossy or Thin Black) without re-anchoring widgets.
+function ns:ApplyBorderStyleSetting()
+	if not self.db or not Minimap then
+		return
+	end
+	InstallHooks()
+	ApplyBorderAndMask()
 end
 
 --- Apply compass visibility and rotation mode.
@@ -1696,6 +1717,15 @@ function ns:ApplyMinimapButtonsSetting()
 	end
 	ApplyCompartmentPosition()
 	self:RefreshMinimapButtons()
+end
+
+--- Apply border artwork style (Glossy or Thin Black) without re-anchoring widgets.
+function ns:ApplyBorderStyleSetting()
+	if not self.db or not Minimap then
+		return
+	end
+	InstallHooks()
+	ApplyBorderAndMask()
 end
 
 --- Apply AddOn Compartment placement and visibility.

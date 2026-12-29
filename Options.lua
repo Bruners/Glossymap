@@ -22,6 +22,17 @@ local SHAPE_ALIASES = {
 	["corner-bottomright"] = "CORNER-BOTTOMRIGHT",
 }
 
+local BORDER_STYLE_ALIASES = {
+	gloss = "GLOSS",
+	glossy = "GLOSS",
+	default = "GLOSS",
+	thin = "THIN",
+	black = "THIN",
+	plain = "THIN",
+	flat = "THIN",
+	minimal = "THIN",
+}
+
 local MINIMAP_BUTTON_MODE_ALIASES = {
 	show = "SHOW",
 	normal = "SHOW",
@@ -225,6 +236,21 @@ function ns.InitOptions()
 	)
 	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
 		Settings.CreateDropdown(category, shapeSetting, GetShapeOptions, L.OPT_SHAPE_TOOLTIP)
+	end
+
+	local borderStyleSetting = BindSetting(
+		category,
+		"borderStyle",
+		"GLOSSYMAP_BORDER_STYLE",
+		Settings.VarType.String,
+		L.OPT_BORDER_STYLE,
+		ns.DEFAULTS.borderStyle,
+		function()
+			ns:ApplyBorderStyleSetting()
+		end
+	)
+	if Settings.CreateDropdown and Settings.CreateControlTextContainer then
+		Settings.CreateDropdown(category, borderStyleSetting, MakeDropdownOptions(ns.BORDER_STYLE_ORDER, ns.BORDER_STYLES), L.OPT_BORDER_STYLE_TOOLTIP)
 	end
 
 	local sizeSetting = BindSetting(
@@ -496,6 +522,7 @@ local function PrintHelp()
 	print(L.HELP_HEADER)
 	print(L.HELP_OPEN)
 	print(L.HELP_SHAPE)
+	print(L.HELP_STYLE)
 	print(L.HELP_SIZE)
 	print(L.HELP_CLOCK)
 	print(L.HELP_DIEL)
@@ -524,6 +551,14 @@ SlashCmdList.GLOSSYMAP = function(msg)
 			print(string.format(L.SHAPE_CHANGED, L[ns.SHAPES[shapeId].labelKey]))
 		else
 			print(string.format(L.INVALID_SHAPE, arg or ""))
+		end
+	elseif cmd == "style" then
+		local normalized = string.lower(arg or "")
+		local styleId = BORDER_STYLE_ALIASES[normalized]
+		if styleId and ns:SetBorderStyle(styleId) then
+			print(string.format(L.STYLE_CHANGED, L[ns.BORDER_STYLES[styleId]]))
+		else
+			print(string.format(L.INVALID_STYLE, arg or ""))
 		end
 	elseif cmd == "size" then
 		local num = tonumber(arg)

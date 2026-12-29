@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added **Border Style** option (`Glossy` default, `Thin Black`) and `/glossymap style <gloss|thin>` command to display a clean thin black border without the glossy overlay across all 6 border shapes (`Media/Border-Thin-Square.tga` and `Media/Border-Thin-Round.tga`).
+- Fixed `luacheck` warnings in `Options.lua` and `.luacheckrc`.
+- Ignored PNG screenshots in `Media/` via `.gitignore` (keeping `Media/Logo.png`).
+
 ## v1.0.0
 
 Initial release for **WoW Forever** (`16001`).

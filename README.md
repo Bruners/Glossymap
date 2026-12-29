@@ -13,7 +13,8 @@ Clean, low-memory minimap skin for **WoW Forever** using the Chinchilla Gloss bo
 
 ## Features
 
-- **Border shapes & matching masks** (via quadrant Gloss textures and anti-aliased TGA masks, exposing standard `GetMinimapShape()` for LibDBIcon and other button addons):
+- **Border Style**: choose between `Glossy` (default, Chinchilla Gloss artwork) and `Thin Black` (clean thin black hairline border with no glossy overlay), applied seamlessly across all 6 border shapes.
+- **Border shapes & matching masks** (via quadrant border textures and anti-aliased TGA masks, exposing standard `GetMinimapShape()` for LibDBIcon and other button addons):
   - `Square` (`SQUARE`)
   - `Round` (`ROUND`)
   - `Round Top-Left` (`CORNER-TOPLEFT`)
@@ -42,6 +43,7 @@ Open **Escape -> Options -> AddOns -> Glossymap** (and its **Widgets & Buttons**
 
 - `/glossymap` or `/gmap` — open Glossymap options
 - `/glossymap shape <square|round|tl|tr|bl|br>` — change border shape
+- `/glossymap style <gloss|thin>` — change border style (`Glossy` or `Thin Black`)
 - `/glossymap size <120-320>` — set minimap size in pixels
 - `/glossymap clock <br|bl|tr|tl|top|bottom|default|hidden|24h|12h>` — change clock position or 24h/12h format
 - `/glossymap diel <tr|tl|br|bl|outside|default|hidden>` — change day/night indicator position
@@ -70,6 +72,7 @@ All TGA textures in `Media\` are uncompressed 32-bit RGBA TGA (`imageType = 2`, 
 - `Logo.tga` (`128x128`): addon icon referenced by `## IconTexture` in `Glossymap.toc` (AddOn list and AddOn Compartment).
 - `Logo.png` (`256x256`): PNG logo used for documentation and branding.
 - `Border-Gloss-Round.tga`, `Border-Gloss-Square.tga` (`256x256`): optimized losslessly from *Chinchilla: Gloss* (by Bruners, Public Domain) by zeroing RGB in fully transparent (`alpha == 0`) pixels to eliminate mipmap fringe artifacts.
+- `Border-Thin-Round.tga`, `Border-Thin-Square.tga` (`256x256`): matching thin black border textures (no glossy overlay) aligned to the exact `15..240` pixel geometry.
 - `Mask-Square.tga` (`16x16`), `Mask-Round.tga`, `Mask-Corner-TopLeft.tga`, `Mask-Corner-TopRight.tga`, `Mask-Corner-BottomLeft.tga`, `Mask-Corner-BottomRight.tga` (`256x256`): smooth 1px anti-aliased quadrant masks matching the Gloss border radius.
 
 ## License

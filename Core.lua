@@ -7,6 +7,8 @@ local MEDIA_PATH = "Interface\\AddOns\\Glossymap\\Media\\"
 ns.MEDIA_PATH = MEDIA_PATH
 ns.BORDER_ROUND = MEDIA_PATH .. "Border-Gloss-Round.tga"
 ns.BORDER_SQUARE = MEDIA_PATH .. "Border-Gloss-Square.tga"
+ns.BORDER_THIN_ROUND = MEDIA_PATH .. "Border-Thin-Round.tga"
+ns.BORDER_THIN_SQUARE = MEDIA_PATH .. "Border-Thin-Square.tga"
 
 ns.MINIMAP_SIZE_MIN = 120
 ns.MINIMAP_SIZE_MAX = 320
@@ -14,6 +16,7 @@ ns.MINIMAP_SIZE_STEP = 2
 
 ns.DEFAULTS = {
 	shape = "SQUARE",
+	borderStyle = "GLOSS",
 	minimapSize = 198,
 	showCompass = true,
 	cleanZoneText = true,
@@ -72,6 +75,16 @@ ns.SHAPES = {
 		mask = MEDIA_PATH .. "Mask-Corner-BottomRight.tga",
 		quadrants = { TL = "SQUARE", TR = "SQUARE", BL = "SQUARE", BR = "ROUND" },
 	},
+}
+
+ns.BORDER_STYLE_ORDER = {
+	"GLOSS",
+	"THIN",
+}
+
+ns.BORDER_STYLES = {
+	["GLOSS"] = "BORDER_STYLE_GLOSS",
+	["THIN"] = "BORDER_STYLE_THIN",
 }
 
 ns.ZONE_POSITION_ORDER = {
@@ -297,6 +310,9 @@ local function InitializeDatabase()
 	if type(GlossymapDB.shape) ~= "string" or not ns.SHAPES[GlossymapDB.shape] then
 		GlossymapDB.shape = ns.DEFAULTS.shape
 	end
+	if type(GlossymapDB.borderStyle) ~= "string" or not ns.BORDER_STYLES[GlossymapDB.borderStyle] then
+		GlossymapDB.borderStyle = ns.DEFAULTS.borderStyle
+	end
 	local normalizedSize = NormalizeMinimapSize(GlossymapDB.minimapSize)
 	GlossymapDB.minimapSize = normalizedSize or ns.DEFAULTS.minimapSize
 	if type(GlossymapDB.zoneTextPosition) ~= "string" or not ns.ZONE_POSITIONS[GlossymapDB.zoneTextPosition] then
@@ -358,6 +374,26 @@ function ns:SetShape(shapeId)
 	end
 	if self.ApplyShape then
 		self:ApplyShape()
+	else
+		self:ApplyAll()
+	end
+	return true
+end
+
+--- Change the active minimap border style (GLOSS or THIN), syncing the Settings panel when registered.
+function ns:SetBorderStyle(styleId)
+	if not styleId or not self.BORDER_STYLES[styleId] then
+		return false
+	end
+	if not self.db then
+		return false
+	end
+	self.db.borderStyle = styleId
+	if self.SyncOptionValue then
+		self:SyncOptionValue("borderStyle", styleId)
+	end
+	if self.ApplyBorderStyleSetting then
+		self:ApplyBorderStyleSetting()
 	else
 		self:ApplyAll()
 	end
