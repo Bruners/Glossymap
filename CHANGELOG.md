@@ -1,10 +1,8 @@
 # Changelog
 
-## Unreleased
+## v1.1.0
 
-- Added **Border Style** option (`Glossy` default, `Thin Black`) and `/glossymap style <gloss|thin>` command to display a clean thin black border without the glossy overlay across all 6 border shapes (`Media/Border-Thin-Square.tga` and `Media/Border-Thin-Round.tga`).
-- Fixed `luacheck` warnings in `Options.lua` and `.luacheckrc`.
-- Ignored PNG screenshots in `Media/` via `.gitignore` (keeping `Media/Logo.png`).
+- Added **Border Style** option (`Glossy` default, `Thin Black`) and `/glossymap style <gloss|thin>` slash command to display a clean thin black border without the glossy overlay across all 6 minimap shapes.
 
 ## v1.0.0
 
