@@ -1594,15 +1594,6 @@ function ns:ApplySize()
 	self:RefreshMinimapButtons()
 end
 
---- Apply border artwork style (Glossy or Thin Black) without re-anchoring widgets.
-function ns:ApplyBorderStyleSetting()
-	if not self.db or not Minimap then
-		return
-	end
-	InstallHooks()
-	ApplyBorderAndMask()
-end
-
 --- Apply compass visibility and rotation mode.
 function ns:ApplyCompassSetting()
 	if not self.db or not Minimap then
@@ -1717,15 +1708,6 @@ function ns:ApplyMinimapButtonsSetting()
 	end
 	ApplyCompartmentPosition()
 	self:RefreshMinimapButtons()
-end
-
---- Apply border artwork style (Glossy or Thin Black) without re-anchoring widgets.
-function ns:ApplyBorderStyleSetting()
-	if not self.db or not Minimap then
-		return
-	end
-	InstallHooks()
-	ApplyBorderAndMask()
 end
 
 --- Apply AddOn Compartment placement and visibility.
