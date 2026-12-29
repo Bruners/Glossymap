@@ -191,7 +191,7 @@ local function MakeDropdownOptions(orderList, labelMap)
 end
 
 --- Register the Glossymap vertical settings category in Blizzard's built-in AddOn Options menu.
-function ns:InitOptions()
+function ns.InitOptions()
 	if category then
 		return
 	end
@@ -454,7 +454,7 @@ function ns:InitOptions()
 end
 
 --- Sync a single key's registered Blizzard Setting control without creating duplicate categories.
-function ns:SyncOptionValue(key, value)
+function ns.SyncOptionValue(_, key, value)
 	local setting = settingsByKey[key]
 	if setting and setting.SetValue then
 		local prev = isSyncingOptions
@@ -480,7 +480,7 @@ function ns:SyncAllOptionValues()
 end
 
 --- Open the Glossymap category in Blizzard's Settings window outside of combat.
-function ns:OpenOptions()
+function ns.OpenOptions()
 	if InCombatLockdown() then
 		print(L.CANNOT_OPEN_IN_COMBAT)
 		return

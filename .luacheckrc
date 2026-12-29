@@ -9,6 +9,7 @@ globals = {
 	"GlossymapDB",
 	"SLASH_GLOSSYMAP1",
 	"SLASH_GLOSSYMAP2",
+	"SlashCmdList",
 }
 
 read_globals = {
@@ -55,7 +56,6 @@ read_globals = {
 	"QueueStatusMinimapButton",
 	"STANDARD_TEXT_FONT",
 	"Settings",
-	"SlashCmdList",
 	"TextureKitConstants",
 	"TimeManagerClockButton",
 	"TimeManagerClockTicker",
